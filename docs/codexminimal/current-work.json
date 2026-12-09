@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "topic": "ticketing-poc",
+  "status": "in-progress",
+  "currentStage": "demo-release",
+  "currentPhase": "P4",
+  "specPath": "ticketing-poc-docs/",
+  "systemDocsPath": "docs/system/",
+  "phasePlanPath": "docs/codexminimal/plans/2026-12-08-ticketing-poc-phase-plan.md",
+  "trackerPath": "docs/codexminimal/trackers/2026-12-08-ticketing-poc-tracker.md",
+  "executionWorkflow": "opencode-build-agent",
+  "lastUpdated": "2026-12-09",
+  "blockedBy": [
+    "P4 k6 load testing waived for POC demo; run before production capacity claims",
+    "GitHub CI not run remotely before this initial push",
+    "human review T07/T09 pending",
+    "backup/restore and demo dry run not executed"
+  ],
+  "openQuestions": [
+    "NFR results on target hardware",
+    "human reviewer for T07/T09",
+    "production email provider",
+    "production payment provider"
+  ],
+  "featureWork": {
+    "name": "multi-tenant event catalogue + rich content + customer ticket lookup",
+    "status": "implemented locally; E2E + email QR verified",
+    "migration": "db/migrations/0002_multi_tenant_events.sql + 0003_event_content.sql",
+    "routes": [
+      "/",
+      "/events/[id]",
+      "/staff/events",
+      "/admin/events"
+    ],
+    "ui": [
+      "single-row 64px header",
+      "1200px shell",
+      "rich event detail (lineup/gallery/FAQ)",
+      "home search/category filter",
+      "my tickets OTP",
+      "staff event editor",
+      "legal pages",
+      "3D venue/seat map"
+    ],
+    "email": "inline QR PNG per ticket when qr_reveal_at passed; plain-text link fallback",
+    "verification": [
+      "cargo fmt --check",
+      "cargo clippy -D warnings",
+      "cargo test (12 unit + 12 integration)",
+      "pnpm lint",
+      "pnpm tsc",
+      "pnpm test",
+      "pnpm build",
+      "pnpm e2e",
+      "docker build web/api",
+      "scripts/db-check.sh"
+    ],
+    "uiRefresh": {
+      "date": "2026-12-09",
+      "status": "deployed to xauusd-bot; not committed",
+      "scope": "buyer-facing pages and shared header/footer/ui primitives",
+      "direction": "Midnight Sapphire + Champagne: navy/sapphire/champagne/ivory, zone jewel accents (A sapphire, VIP copper), larger display type, gold CTAs, premium ticket artifact, step indicator",
+      "verification": [
+        "pnpm lint",
+        "pnpm tsc",
+        "pnpm test (5)",
+        "pnpm build",
+        "pnpm e2e (1 pass)",
+        "Playwright screenshots 1440 and 390"
+      ],
+      "notes": "No API/schema changes; P4 load gate remains BLOCKED",
+      "deployment": {
+        "date": "2026-12-09",
+        "target": "xauusd-bot",
+        "url": "https://xauusd-bot.tailec308e.ts.net:8443",
+        "image": "ticketing-web:latest",
+        "scope": "web only; API/DB unchanged",
+        "verification": [
+          "public home 200",
+          "public event 200",
+          "public my-tickets 200",
+          "public mock-gateway 200",
+          "CSS vars confirmed sapphire/champagne/navy"
+        ]
+      }
+    }
+  },
+  "deployment": {
+    "target": "xauusd-bot",
+    "url": "https://xauusd-bot.tailec308e.ts.net:8443",
+    "mailpit": "https://xauusd-bot.tailec308e.ts.net:10000 (public demo inbox, Basic Auth)",
+    "compose": "infra/docker-compose.deploy.yml",
+    "caddy": "infra/Caddyfile.deploy",
+    "status": "deployed; E2E public pass; payment QR/email early/anti-spec verified",
+    "note": "source commit pending push; P4 load test deferred by owner waiver"
+  }
+}

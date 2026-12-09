@@ -1,0 +1,304 @@
+openapi: 3.1.0
+info:
+  title: Ticketing POC API
+  version: 0.1.0
+servers:
+  - url: /api/v1
+components:
+  securitySchemes:
+    admission: { type: apiKey, in: header, name: X-Admission-Token }
+    buyer: { type: http, scheme: bearer, description: "JWT typ=buyer" }
+    view: { type: http, scheme: bearer, description: "JWT typ=view, scoped to one order" }
+    staff: { type: http, scheme: bearer, description: "JWT typ=staff" }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string } }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+    QueueStatus:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [waiting, admitted] }
+        position: { type: integer, minimum: 1 }
+        poll_after_ms: { type: integer }
+        admission_token: { type: string }
+        admission_expires_at: { type: string, format: date-time }
+    Zone:
+      type: object
+      required: [id, code, name, kind, price, available]
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [seated, standing] }
+        price: { type: integer }
+        available: { type: integer }
+    Event:
+      type: object
+      required: [id, name, venue, starts_at, sale_opens_at, server_time, zones]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        venue: { type: string }
+        starts_at: { type: string, format: date-time }
+        sale_opens_at: { type: string, format: date-time }
+        server_time: { type: string, format: date-time }
+        zones: { type: array, items: { $ref: "#/components/schemas/Zone" } }
+    SeatMap:
+      type: object
+      required: [zone_id, seats]
+      properties:
+        zone_id: { type: integer }
+        seats:
+          type: array
+          description: "[inventory_id, row_label, seat_number, 1 if available else 0]"
+          items: { type: array, prefixItems: [ { type: integer }, { type: string }, { type: integer }, { type: integer } ] }
+    CreateOrder:
+      type: object
+      required: [zone_id, phone]
+      properties:
+        zone_id: { type: integer }
+        phone: { type: string, pattern: "^0[0-9]{9}$" }
+        seat_ids: { type: array, items: { type: integer }, minItems: 1, maxItems: 4, uniqueItems: true }
+        quantity: { type: integer, minimum: 1, maximum: 4 }
+    Order:
+      type: object
+      required: [id, status, total, quantity, expires_at, server_time, items]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, paid, expired, cancelled, needs_refund] }
+        total: { type: integer }
+        quantity: { type: integer }
+        expires_at: { type: string, format: date-time }
+        server_time: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              inventory_id: { type: integer }
+              row_label: { type: string }
+              seat_number: { type: integer }
+              price: { type: integer }
+    Ticket:
+      type: object
+      required: [id, zone_name, row_label, seat_number, status]
+      properties:
+        id: { type: string, format: uuid }
+        zone_name: { type: string }
+        row_label: { type: string }
+        seat_number: { type: integer }
+        status: { type: string, enum: [valid, used, revoked] }
+        qr: { type: [string, "null"], description: "null before qr_reveal_at" }
+        qr_reveal_at: { type: string, format: date-time }
+paths:
+  /queue/join:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_id]
+              properties:
+                event_id: { type: string, format: uuid }
+                sid: { type: string, format: uuid, description: "resend to keep position" }
+      responses:
+        "200":
+          description: Joined
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sid]
+                properties: { sid: { type: string, format: uuid } }
+        default: { $ref: "#/components/responses/Error" }
+  /queue/status:
+    get:
+      parameters:
+        - { name: event_id, in: query, required: true, schema: { type: string } }
+        - { name: sid, in: query, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/QueueStatus" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /auth/otp:
+    post:
+      security: [ { admission: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } }
+      responses:
+        "202": { description: Sent }
+        default: { $ref: "#/components/responses/Error" }
+  /auth/verify:
+    post:
+      security: [ { admission: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties: { email: { type: string, format: email }, code: { type: string, pattern: "^[0-9]{6}$" } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { token: { type: string }, expires_at: { type: string } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /events/{id}:
+    get:
+      parameters: [ { $ref: "#/components/parameters/id" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Event" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /zones/{id}/seats:
+    get:
+      security: [ { admission: [] } ]
+      parameters: [ { $ref: "#/components/parameters/id" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SeatMap" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /orders:
+    post:
+      security: [ { admission: [], buyer: [] } ]
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateOrder" } } }
+      responses:
+        "201": { description: Held, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "200": { description: Replay of same key, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /orders/{id}:
+    get:
+      security: [ { buyer: [] } ]
+      parameters: [ { $ref: "#/components/parameters/id" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /orders/{id}/cancel:
+    post:
+      security: [ { buyer: [] } ]
+      parameters: [ { $ref: "#/components/parameters/id" } ]
+      responses:
+        "200": { description: Cancelled, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /orders/{id}/pay:
+    post:
+      security: [ { buyer: [] } ]
+      parameters: [ { $ref: "#/components/parameters/id" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { redirect_url: { type: string } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /orders/{id}/tickets:
+    get:
+      security: [ { view: [] }, { buyer: [] } ]
+      parameters: [ { $ref: "#/components/parameters/id" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Ticket" } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /mock-gateway/complete:
+    post:
+      description: "Only when PAYMENT_PROVIDER=mock"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pay_token, outcome]
+              properties:
+                pay_token: { type: string }
+                outcome: { type: string, enum: [success, fail, delayed, duplicate] }
+                delay_seconds: { type: integer, minimum: 1, maximum: 900 }
+      responses:
+        "202": { description: Webhook scheduled }
+        default: { $ref: "#/components/responses/Error" }
+  /payments/webhook:
+    post:
+      parameters:
+        - { name: X-Signature, in: header, required: true, schema: { type: string } }
+        - { name: X-Timestamp, in: header, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider_txn_id, order_id, amount, status]
+              properties:
+                provider_txn_id: { type: string }
+                order_id: { type: string, format: uuid }
+                amount: { type: integer }
+                status: { type: string, enum: [succeeded, failed] }
+      responses:
+        "200": { description: Processed or already processed }
+        default: { $ref: "#/components/responses/Error" }
+  /staff/login:
+    post:
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [username, password], properties: { username: { type: string }, password: { type: string } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { token: { type: string }, role: { type: string } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /checkin:
+    post:
+      security: [ { staff: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [qr, gate, device_id], properties: { qr: { type: string }, gate: { type: string }, device_id: { type: string } } } } }
+      responses:
+        "200":
+          description: Scan result (business rejections are also 200)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result]
+                properties:
+                  result: { type: string, enum: [accepted, already_used, revoked, invalid_signature, wrong_event, not_found] }
+                  ticket: { $ref: "#/components/schemas/Ticket" }
+                  first_scan: { type: object, properties: { at: { type: string }, gate: { type: string } } }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/stats:
+    get:
+      security: [ { staff: [] } ]
+      responses:
+        "200":
+          description: "role=admin only"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  revenue: { type: integer }
+                  needs_refund_orders: { type: integer }
+                  zones:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code: { type: string }
+                        sold: { type: integer }
+                        held: { type: integer }
+                        available: { type: integer }
+                        checked_in: { type: integer }
+        default: { $ref: "#/components/responses/Error" }

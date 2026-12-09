@@ -1,0 +1,109 @@
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ticketing
+          POSTGRES_PASSWORD: ticketing_test
+          POSTGRES_DB: ticketing
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ticketing -d ticketing"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      APP_ENV: dev
+      DATABASE_URL: postgres://ticketing:ticketing_test@127.0.0.1:5432/ticketing
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_SECRET: ci_jwt_secret_at_least_32_chars_long
+      WEBHOOK_SECRET: ci_webhook_secret_at_least_32_chars
+      OTP_SECRET: ci_otp_secret_at_least_32_chars_long
+      QR_SIGNING_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      EVENT_ID: 00000000-0000-7000-8000-000000000001
+      SEED_ADMIN_PASSWORD: admin123
+      SEED_GATE_PASSWORD: gate123
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      MAIL_FROM: "Vé Mỹ Đình <noreply@example.com>"
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: api
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo run -p server -- migrate
+      - run: cargo test
+      - run: SQLX_OFFLINE=true cargo build --release
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm tsc
+      - run: pnpm test
+      - run: pnpm build
+
+  contracts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: python3 -c "import yaml; yaml.safe_load(open('../api-spec/openapi.yaml'))"
+      - run: pnpm openapi:types
+      - run: git diff --exit-code src/lib/api/schema.d.ts
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f api/Dockerfile -t ticketing-api .
+      - run: docker build -f web/Dockerfile --build-arg NEXT_PUBLIC_EVENT_ID=00000000-0000-7000-8000-000000000001 -t ticketing-web .

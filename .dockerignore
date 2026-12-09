@@ -1,0 +1,15 @@
+.git
+.gitignore
+target
+**/target
+web/node_modules
+web/.next
+web/out
+web/coverage
+web/test-results
+web/playwright-report
+**/.env
+**/.env.*
+*.log
+docs
+ticketing-poc-docs

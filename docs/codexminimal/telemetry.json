@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-09",
+  "sessions": [
+    {
+      "date": "2026-12-08",
+      "workflow": "task-router -> project-init -> repo-phase-orchestrator -> project-indexer",
+      "summary": "Read spec, created system docs/plan/profile/indexes.",
+      "outcome": "planning-complete"
+    },
+    {
+      "date": "2026-12-08",
+      "workflow": "native execution (OpenCode)",
+      "summary": "Implemented Rust BE (domain/server/worker), Next.js FE, DB/seed, Docker/Caddy, tests, E2E.",
+      "outcome": "P0-P3 local complete; P4 load pending"
+    }
+  ],
+  "phaseEvents": [
+    {
+      "phase": "P0",
+      "status": "pass-local",
+      "evidence": "migrate/seed 50k, event page, Docker build, compose Caddy :8443"
+    },
+    {
+      "phase": "P1",
+      "status": "pass-local",
+      "evidence": "hold race, quota, idempotency, expiry tests"
+    },
+    {
+      "phase": "P2",
+      "status": "pass-local",
+      "evidence": "webhook fulfil/duplicate/amount-mismatch/reclaim/expiry tested"
+    },
+    {
+      "phase": "P3",
+      "status": "pass-local",
+      "evidence": "Playwright full flow, scan twice, stats, queue"
+    },
+    {
+      "phase": "P4",
+      "status": "pass-poc-waiver",
+      "evidence": "Owner waived k6 load testing for POC demo; load tests/report deferred before production"
+    },
+    {
+      "phase": "review",
+      "status": "request-changes-then-fixed",
+      "evidence": "H1-H5, M1-M7, M10, L1, L9 fixed and re-tested; residual M8/M9/L3/L4/L7/L8"
+    },
+    {
+      "phase": "UI",
+      "status": "pass-local",
+      "evidence": "DESIGN.md applied; build/lint/tsc/E2E pass"
+    }
+  ]
+}

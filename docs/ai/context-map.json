@@ -1,0 +1,307 @@
+{
+  "version": 2,
+  "project": {
+    "name": "ticket-web-stadium",
+    "packageManager": "cargo + pnpm",
+    "framework": "Axum 0.8 + Next.js 16 App Router",
+    "stackProfile": "rust",
+    "secondaryStackProfile": "nextjs",
+    "detectedStack": [
+      "rust",
+      "tokio",
+      "axum",
+      "sqlx",
+      "postgresql-17",
+      "redis-7",
+      "nextjs-16",
+      "typescript",
+      "tailwindcss",
+      "docker-compose",
+      "caddy",
+      "k6"
+    ],
+    "activeProfileReason": "User selected Rust for BE and Next.js App Router for FE; spec requires this stack.",
+    "language": "rust + typescript",
+    "status": "implemented locally (P0-P3 + multi-event catalogue); P4/P5 pending",
+    "testCommand": "make test",
+    "lintCommand": "make lint",
+    "buildCommand": "cargo build --release && pnpm --dir web build",
+    "typecheckCommand": "cargo check && pnpm --dir web tsc --noEmit",
+    "smokeCommand": "make up && scripts/smoke.sh"
+  },
+  "entrypoints": {
+    "api": "api/crates/server/src/main.rs",
+    "worker": "api/crates/worker/src/main.rs",
+    "web": "web/src/app/page.tsx",
+    "migrate": "api/crates/server/src/main.rs (subcommand migrate)",
+    "seed": "api/crates/server/src/commands/seed.rs"
+  },
+  "modules": {
+    "domain-model": {
+      "path": "api/crates/domain/src/model/",
+      "responsibility": "Domain types and state enums",
+      "status": "implemented"
+    },
+    "domain-rules": {
+      "path": "api/crates/domain/src/rules/",
+      "responsibility": "Hold, quota, payment, QR, OTP, release rules",
+      "status": "implemented"
+    },
+    "domain-pg-repo": {
+      "path": "api/crates/domain/src/repo/pg/",
+      "responsibility": "SQLx data access and transactions shared by server/worker",
+      "status": "implemented"
+    },
+    "domain-redis-repo": {
+      "path": "api/crates/domain/src/repo/redis/",
+      "responsibility": "Queue, OTP, rate limit, seat cache",
+      "status": "implemented"
+    },
+    "server-routes": {
+      "path": "api/crates/server/src/routes/",
+      "responsibility": "HTTP handlers",
+      "status": "implemented"
+    },
+    "server-auth": {
+      "path": "api/crates/server/src/auth/",
+      "responsibility": "JWT, extractors, password hashing",
+      "status": "implemented"
+    },
+    "server-http": {
+      "path": "api/crates/server/src/http/",
+      "responsibility": "Request ID, timeout, body limit, metrics, HMAC",
+      "status": "implemented"
+    },
+    "worker-jobs": {
+      "path": "api/crates/worker/src/jobs/",
+      "responsibility": "Expiry, outbox, queue admit",
+      "status": "implemented"
+    },
+    "web-app": {
+      "path": "web/src/app/",
+      "responsibility": "Next.js routes",
+      "status": "implemented"
+    },
+    "web-features": {
+      "path": "web/src/features/",
+      "responsibility": "Screen logic by domain",
+      "status": "implemented"
+    },
+    "web-lib": {
+      "path": "web/src/lib/",
+      "responsibility": "API client, session, format, QR",
+      "status": "implemented"
+    },
+    "web-ui": {
+      "path": "web/src/components/",
+      "responsibility": "UI primitives and shared components",
+      "status": "implemented"
+    },
+    "infra": {
+      "path": "infra/",
+      "responsibility": "Compose, Caddy, env",
+      "status": "implemented"
+    },
+    "loadtest": {
+      "path": "loadtest/",
+      "responsibility": "k6 scripts and report",
+      "status": "implemented"
+    }
+  },
+  "handlers": {},
+  "controllers": {},
+  "services": {
+    "hold": "api/crates/domain/src/rules/hold.rs",
+    "payment": "api/crates/domain/src/rules/payment.rs",
+    "qr": "api/crates/domain/src/rules/qr.rs",
+    "checkin": "api/crates/domain/src/rules/checkin.rs",
+    "otp": "api/crates/domain/src/rules/otp.rs"
+  },
+  "dataAccess": {
+    "postgres": "api/crates/domain/src/repo/pg/",
+    "redis": "api/crates/domain/src/repo/redis/",
+    "migrations": "db/migrations/"
+  },
+  "repositories": {
+    "orders": "api/crates/domain/src/repo/pg/orders.rs",
+    "inventory": "api/crates/domain/src/repo/pg/inventory.rs",
+    "payments": "api/crates/domain/src/repo/pg/payments.rs",
+    "tickets": "api/crates/domain/src/repo/pg/tickets.rs",
+    "outbox": "api/crates/domain/src/repo/pg/outbox.rs",
+    "staff": "api/crates/domain/src/repo/pg/staff.rs",
+    "stats": "api/crates/domain/src/repo/pg/stats.rs",
+    "queue": "api/crates/domain/src/repo/redis/queue.rs",
+    "otp": "api/crates/domain/src/repo/redis/otp.rs",
+    "rateLimit": "api/crates/domain/src/repo/redis/rate_limit.rs"
+  },
+  "entities": {
+    "events": "db/migrations/0001_init.sql",
+    "zones": "db/migrations/0001_init.sql",
+    "inventory": "db/migrations/0001_init.sql",
+    "orders": "db/migrations/0001_init.sql",
+    "order_items": "db/migrations/0001_init.sql",
+    "purchase_quota": "db/migrations/0001_init.sql",
+    "payments": "db/migrations/0001_init.sql",
+    "tickets": "db/migrations/0001_init.sql",
+    "staff_users": "db/migrations/0001_init.sql",
+    "checkins": "db/migrations/0001_init.sql",
+    "outbox": "db/migrations/0001_init.sql"
+  },
+  "dtos": {
+    "openapi": "api-spec/openapi.yaml",
+    "webGeneratedTypes": "web/src/lib/api/schema.d.ts",
+    "webClient": "web/src/lib/api/client.ts"
+  },
+  "contracts": {
+    "openapi": "api-spec/openapi.yaml",
+    "apiDocs": "docs/system/04-api-contracts.md",
+    "flows": "docs/system/07-runtime-flows.md",
+    "domain": "docs/system/02-domain-model.md",
+    "data": "docs/system/03-data-model.md"
+  },
+  "routes": {
+    "api.queue.join": "POST /api/v1/queue/join",
+    "api.queue.status": "GET /api/v1/queue/status",
+    "api.auth.otp": "POST /api/v1/auth/otp",
+    "api.auth.verify": "POST /api/v1/auth/verify",
+    "api.events.get": "GET /api/v1/events/{id}",
+    "api.zones.seats": "GET /api/v1/zones/{id}/seats",
+    "api.orders.create": "POST /api/v1/orders",
+    "api.orders.get": "GET /api/v1/orders/{id}",
+    "api.orders.cancel": "POST /api/v1/orders/{id}/cancel",
+    "api.orders.pay": "POST /api/v1/orders/{id}/pay",
+    "api.orders.tickets": "GET /api/v1/orders/{id}/tickets",
+    "api.mock.complete": "POST /api/v1/mock-gateway/complete",
+    "api.payments.webhook": "POST /api/v1/payments/webhook",
+    "api.staff.login": "POST /api/v1/staff/login",
+    "api.checkin": "POST /api/v1/checkin",
+    "api.admin.stats": "GET /api/v1/admin/stats",
+    "ops.health": "GET /healthz",
+    "ops.ready": "GET /readyz",
+    "ops.metrics": "GET /metrics",
+    "web.home": "/",
+    "web.queue": "/queue",
+    "web.verify": "/verify",
+    "web.seats": "/seats",
+    "web.seatZone": "/seats/[zoneId]",
+    "web.checkout": "/checkout/[orderId]",
+    "web.mockGateway": "/mock-gateway",
+    "web.tickets": "/tickets/[orderId]",
+    "web.staffLogin": "/staff/login",
+    "web.staffScan": "/staff/scan",
+    "web.staffStats": "/staff/stats"
+  },
+  "jobs": {
+    "expiry": "api/crates/worker/src/jobs/expiry.rs",
+    "outbox": "api/crates/worker/src/jobs/outbox.rs",
+    "queueAdmit": "api/crates/worker/src/jobs/queue_admit.rs"
+  },
+  "integrations": {
+    "smtp": "lettre; Mailpit dev; Brevo/SMTP demo",
+    "payment": "mock gateway + HMAC webhook",
+    "qr": "Ed25519 T1",
+    "queue": "Redis Lua"
+  },
+  "configuration": {
+    "envExample": "infra/.env.example",
+    "compose": "infra/docker-compose.yml",
+    "caddy": "infra/Caddyfile",
+    "docs": "docs/system/08-infrastructure.md"
+  },
+  "surfaces": {
+    "buyer": [
+      "/",
+      "/queue",
+      "/verify",
+      "/seats",
+      "/checkout",
+      "/mock-gateway",
+      "/tickets"
+    ],
+    "staff": [
+      "/staff/login",
+      "/staff/scan",
+      "/staff/stats"
+    ]
+  },
+  "tests": {
+    "unit": "docs/ai/test-index.md#unit-tests",
+    "integration": "docs/ai/test-index.md#integration-tests",
+    "e2e": "docs/ai/test-index.md#e2e-tests",
+    "load": "loadtest/",
+    "invariants": "docs/system/02-domain-model.md#bất-biến-dữ-liệu-i1i5"
+  },
+  "scripts": {
+    "make": "Makefile",
+    "dbCheck": "scripts/db-check.sh",
+    "backup": "scripts/backup.sh",
+    "restore": "scripts/restore.sh",
+    "smoke": "scripts/smoke.sh",
+    "openapiTypes": "web/package.json#openapi:types"
+  },
+  "verification": {
+    "commands": [
+      "make lint",
+      "make test",
+      "make e2e",
+      "make load S=onsale",
+      "cd api && cargo sqlx prepare --workspace -- --all-targets",
+      "cd web && pnpm openapi:types && git diff --exit-code src/lib/api/schema.d.ts"
+    ]
+  },
+  "protectedPaths": {
+    "critical": [
+      "db/migrations/**",
+      "api-spec/openapi.yaml",
+      "AGENTS.md",
+      "docs/ai/**",
+      "Cargo.lock",
+      "pnpm-lock.yaml",
+      "Makefile",
+      ".github/workflows/**",
+      "ticketing-poc-docs/**"
+    ],
+    "sensitive": [
+      "infra/.env",
+      "infra/.env.*",
+      "infra/Caddyfile",
+      "infra/docker-compose.yml",
+      "scripts/backup.sh",
+      "scripts/restore.sh"
+    ],
+    "integration": [
+      "api-spec/openapi.yaml",
+      "loadtest/REPORT.md"
+    ]
+  },
+  "designSystem": {
+    "path": "DESIGN.md",
+    "style": "Apple-inspired structure with Midnight Sapphire + Champagne override and zone jewel accents",
+    "accent": "#1E3A5F / #D4AF37",
+    "fonts": [
+      "Inter Variable",
+      "Inter Tight Variable"
+    ],
+    "tokens": "web/src/app/globals.css, web/tailwind.config.ts"
+  },
+  "eventCatalogue": {
+    "model": "tenant -> events -> zones -> inventory",
+    "publicRoutes": [
+      "/events",
+      "/events/{id}"
+    ],
+    "adminRoutes": [
+      "/admin/events",
+      "/admin/events/{id}",
+      "/admin/stats?event_id="
+    ],
+    "frontendRoutes": [
+      "/",
+      "/events/[id]",
+      "/staff/events"
+    ],
+    "defaultTenant": "00000000-0000-7000-8000-000000000010",
+    "seedEvents": 3,
+    "flagshipTickets": 50000
+  }
+}

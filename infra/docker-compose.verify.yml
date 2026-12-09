@@ -1,0 +1,11 @@
+# Local verification only: avoid host ports already in use.
+# Usage: docker compose -p ticketing-verify -f infra/docker-compose.yml -f infra/docker-compose.verify.yml up -d --build
+services:
+  caddy:
+    ports: !override
+      - "8088:80"
+      - "8443:443"
+  mailpit:
+    ports: !override
+      - "127.0.0.1:8026:8025"
+      - "127.0.0.1:1026:1025"

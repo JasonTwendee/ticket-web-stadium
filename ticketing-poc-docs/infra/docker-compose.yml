@@ -1,0 +1,74 @@
+name: ticketing-poc
+
+x-api: &api
+  build:
+    context: ..
+    dockerfile: api/Dockerfile
+  env_file: .env
+  restart: always
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  caddy:
+    image: caddy:2
+    restart: always
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [web, server]
+
+  web:
+    build:
+      context: ../web
+      args:
+        NEXT_PUBLIC_EVENT_ID: ${EVENT_ID}
+    restart: always
+    environment:
+      INTERNAL_API_URL: http://server:8080
+
+  server:
+    <<: *api
+    command: ["server", "serve"]
+
+  worker:
+    <<: *api
+    command: ["worker"]
+
+  postgres:
+    image: postgres:17
+    restart: always
+    environment:
+      POSTGRES_DB: ticketing
+      POSTGRES_USER: ticketing
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=2GB"]
+    volumes: ["pg_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketing -d ticketing"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7
+    restart: always
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes: ["redis_data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit
+    restart: always
+    ports: ["127.0.0.1:8025:8025"]
+
+volumes:
+  caddy_data:
+  pg_data:
+  redis_data:
